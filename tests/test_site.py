@@ -1,7 +1,9 @@
 from functools import partial
+from hashlib import sha256
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+import json
 import threading
 import unittest
 from urllib.request import urlopen
@@ -43,10 +45,13 @@ class PublishedSite(unittest.TestCase):
         cls.worker.join()
         cls.server.server_close()
 
-    def read_path(self, path):
+    def read_bytes(self, path):
         with urlopen(f'http://127.0.0.1:{self.server.server_port}{path}', timeout=5) as response:
             self.assertEqual(response.status, 200)
-            return response.read().decode()
+            return response.read()
+
+    def read_path(self, path):
+        return self.read_bytes(path).decode()
 
     def test_account_root_links_to_the_current_project(self):
         page = Page(self.read_path('/'))
@@ -62,9 +67,27 @@ class PublishedSite(unittest.TestCase):
         self.assertNotIn('<script', probe.lower())
         self.assertNotIn('http-equiv', probe.lower())
 
-    def test_initial_artifact_is_only_the_root_and_probe(self):
-        files = sorted(p.relative_to(SITE).as_posix() for p in SITE.rglob('*') if p.is_file())
-        self.assertEqual(files, ['index.html', 'pages-migration-probe/index.html'])
+    def test_artifact_contains_the_probe_and_frozen_project_files(self):
+        manifest = json.loads(Path(__file__).with_name('public_snapshot.json').read_text())
+        entries = list(SITE.rglob('*'))
+        self.assertFalse(any(path.is_symlink() for path in entries))
+        files = {path.relative_to(SITE).as_posix() for path in entries if path.is_file()}
+        expected = {'LICENSE', 'index.html', 'pages-migration-probe/index.html'}
+        expected.update(f'10YearVisualSSL/{file}' for file in manifest['files'])
+        self.assertEqual(files, expected)
+
+    def test_legacy_urls_serve_the_exact_published_snapshot(self):
+        manifest = json.loads(Path(__file__).with_name('public_snapshot.json').read_text())
+        self.assertEqual(len(manifest['files']), 35)
+        for file, expected in manifest['files'].items():
+            with self.subTest(file=file):
+                raw = self.read_bytes(f'/10YearVisualSSL/{file}')
+                self.assertEqual(sha256(raw).hexdigest(), expected)
+        self.assertEqual(
+            sha256(self.read_bytes('/10YearVisualSSL/')).hexdigest(),
+            manifest['files']['index.html'],
+        )
+        self.assertEqual(sha256(self.read_bytes('/LICENSE')).hexdigest(), manifest['license_sha256'])
 
 
 if __name__ == '__main__':
