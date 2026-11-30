@@ -9,7 +9,7 @@ import unittest
 from urllib.request import urlopen
 
 SITE = Path(__file__).resolve().parents[1] / 'site'
-PROJECT = 'https://gatheluck.github.io/10YearVisualSSL/'
+PROJECT = 'https://gatheluck.github.io/VisionModelBaselines/'
 
 
 class Page(HTMLParser):
@@ -18,6 +18,7 @@ class Page(HTMLParser):
         self.links = []
         self.ids = set()
         self.images = {}
+        self.scripts = []
         self.metadata = {}
         self.feed(markup)
 
@@ -29,6 +30,8 @@ class Page(HTMLParser):
             self.links.append(attributes['href'])
         if tag == 'img' and 'src' in attributes:
             self.images[attributes['src']] = attributes.get('alt')
+        if tag == 'script' and 'src' in attributes:
+            self.scripts.append(attributes['src'])
         if tag == 'meta' and 'name' in attributes:
             self.metadata[attributes['name']] = attributes['content']
 
@@ -93,9 +96,24 @@ class PublishedSite(unittest.TestCase):
         self.assertEqual(overview.images.get(logo), 'FRONTia')
         self.assertTrue(self.read_bytes(root + logo).startswith(b'\x89PNG\r\n\x1a\n'))
 
+    def test_legacy_pages_load_the_forwarder_and_offer_a_static_destination(self):
+        destinations = {
+            'index.html': 'index.html',
+            'leaderboard.html': 'leaderboard.html',
+            'paper.html': 'index.html',
+            'history.html': 'leaderboard.html#history',
+            'control.html': 'leaderboard.html#controlled',
+            'extended.html': 'leaderboard.html#figure-five',
+        }
+        for old, new in destinations.items():
+            with self.subTest(file=old):
+                page = Page(self.read_path('/10YearVisualSSL/' + old))
+                self.assertEqual(page.scripts.count('legacy-redirect.js'), 1)
+                self.assertIn('https://gatheluck.github.io/VisionModelBaselines/' + new, page.links)
+
     def test_legacy_urls_serve_the_exact_published_snapshot(self):
         manifest = json.loads(Path(__file__).with_name('public_snapshot.json').read_text())
-        self.assertEqual(len(manifest['files']), 36)
+        self.assertEqual(len(manifest['files']), 37)
         for file, expected in manifest['files'].items():
             with self.subTest(file=file):
                 raw = self.read_bytes(f'/10YearVisualSSL/{file}')
