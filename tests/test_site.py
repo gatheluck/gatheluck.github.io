@@ -16,13 +16,19 @@ class Page(HTMLParser):
     def __init__(self, markup):
         super().__init__()
         self.links = []
+        self.ids = set()
+        self.images = {}
         self.metadata = {}
         self.feed(markup)
 
     def handle_starttag(self, tag, attributes):
         attributes = dict(attributes)
-        if tag == 'a':
+        if 'id' in attributes:
+            self.ids.add(attributes['id'])
+        if tag == 'a' and 'href' in attributes:
             self.links.append(attributes['href'])
+        if tag == 'img' and 'src' in attributes:
+            self.images[attributes['src']] = attributes.get('alt')
         if tag == 'meta' and 'name' in attributes:
             self.metadata[attributes['name']] = attributes['content']
 
@@ -76,9 +82,20 @@ class PublishedSite(unittest.TestCase):
         expected.update(f'10YearVisualSSL/{file}' for file in manifest['files'])
         self.assertEqual(files, expected)
 
+    def test_legacy_pages_link_to_the_frontia_acknowledgment_and_logo(self):
+        root = '/10YearVisualSSL/'
+        overview = Page(self.read_path(root + 'index.html'))
+        leaderboard = Page(self.read_path(root + 'leaderboard.html'))
+        self.assertIn('acknowledgments', overview.ids)
+        self.assertIn('#acknowledgments', overview.links)
+        self.assertIn('index.html#acknowledgments', leaderboard.links)
+        logo = 'FRONTia_Logo_Blue_600px.png'
+        self.assertEqual(overview.images.get(logo), 'FRONTia')
+        self.assertTrue(self.read_bytes(root + logo).startswith(b'\x89PNG\r\n\x1a\n'))
+
     def test_legacy_urls_serve_the_exact_published_snapshot(self):
         manifest = json.loads(Path(__file__).with_name('public_snapshot.json').read_text())
-        self.assertEqual(len(manifest['files']), 35)
+        self.assertEqual(len(manifest['files']), 36)
         for file, expected in manifest['files'].items():
             with self.subTest(file=file):
                 raw = self.read_bytes(f'/10YearVisualSSL/{file}')
