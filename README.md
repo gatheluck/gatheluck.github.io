@@ -1,9 +1,9 @@
 # Vision Baselines URL compatibility
 
-This account site links to the [live Vision Baselines project](https://gatheluck.github.io/10YearVisualSSL/). The separate `/pages-migration-probe/` page lets maintainers check the account site while the project site is active.
+This account site links to the [Vision Baselines project](https://gatheluck.github.io/VisionModelBaselines/). The separate [/pages-migration-probe/](https://gatheluck.github.io/pages-migration-probe/) page lets maintainers verify the account site independently.
 
-Use `python3 -m unittest discover -s tests -v` to verify the local site. Submit changes through a pull request into `main`. GitHub Actions runs the same checks on the proposed changes and publishes only `site/` after a successful check on `main`.
+The old address under `/10YearVisualSSL/` forwards HTML pages to the new project with their query strings and fragments. With JavaScript disabled, the archived Overview and Leaderboard remain readable and provide links to the new address. Old figure, data and image URLs still serve their original files.
 
-The `site/10YearVisualSSL/` directory contains the static files from the project's verified Pages deployment at [`c939b5d`](https://github.com/gatheluck/10YearVisualSSL/actions/runs/46448149431). The integrity manifest at `tests/public_snapshot.json` records the revision and each file's SHA-256 digest. The HTTP tests verify the complete copy, and the repository includes the project's license at `site/LICENSE`.
+The archive in `site/10YearVisualSSL/` is based on project Pages deployment [`c939b5d`](https://github.com/gatheluck/VisionModelBaselines/actions/runs/46448149431). The integrity manifest at `tests/public_snapshot.json` records the upstream revision and the published archive's file digests, including the forwarding changes. The repository includes the project's license at `site/LICENSE`.
 
-Use a separate reviewed change to activate any migration redirect after the new project address is verified. Existing project links remain on the current address. Keep the compatibility copy synchronized with the live project until the migration takes place.
+Run `python3 -m unittest discover -s tests -v` and `node --test tests/test_legacy_redirect.cjs` to verify the site. Submit changes through a pull request into `main`. GitHub Actions runs those checks and publishes only `site/` after a successful check on `main`.
