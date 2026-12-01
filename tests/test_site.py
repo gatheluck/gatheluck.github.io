@@ -20,6 +20,7 @@ class Page(HTMLParser):
         self.images = {}
         self.scripts = []
         self.metadata = {}
+        self.text = []
         self.feed(markup)
 
     def handle_starttag(self, tag, attributes):
@@ -34,6 +35,10 @@ class Page(HTMLParser):
             self.scripts.append(attributes['src'])
         if tag == 'meta' and 'name' in attributes:
             self.metadata[attributes['name']] = attributes['content']
+
+    def handle_data(self, data):
+        if data.strip():
+            self.text.append(data.strip())
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -70,7 +75,7 @@ class PublishedSite(unittest.TestCase):
     def test_separate_probe_is_readable_and_has_no_redirect(self):
         probe = self.read_path('/pages-migration-probe/')
         page = Page(probe)
-        self.assertIn('Vision Baselines Pages compatibility check', probe)
+        self.assertIn('Vision Model Baselines Pages compatibility check', probe)
         self.assertEqual(page.metadata.get('robots'), 'noindex')
         self.assertEqual(page.links, [])
         self.assertNotIn('<script', probe.lower())
@@ -110,6 +115,25 @@ class PublishedSite(unittest.TestCase):
                 page = Page(self.read_path('/10YearVisualSSL/' + old))
                 self.assertEqual(page.scripts.count('legacy-redirect.js'), 1)
                 self.assertIn('https://gatheluck.github.io/VisionModelBaselines/' + new, page.links)
+
+    def test_current_site_name_on_account_and_legacy_pages(self):
+        titles = {
+            '/': 'Vision Model Baselines',
+            '/pages-migration-probe/': 'Vision Model Baselines Pages compatibility check',
+            '/10YearVisualSSL/': 'Overview · Vision Model Baselines',
+            '/10YearVisualSSL/leaderboard.html': 'Leaderboard · Vision Model Baselines',
+            '/10YearVisualSSL/paper.html': 'Overview · Vision Model Baselines',
+            '/10YearVisualSSL/history.html': 'Leaderboard · Vision Model Baselines',
+            '/10YearVisualSSL/control.html': 'Leaderboard · Vision Model Baselines',
+            '/10YearVisualSSL/extended.html': 'Leaderboard · Vision Model Baselines',
+        }
+        for route, title in titles.items():
+            with self.subTest(route=route):
+                page = Page(self.read_path(route))
+                self.assertIn(title, page.text)
+                self.assertFalse(any('Vision Baselines' in text for text in page.text))
+                if route in ('/10YearVisualSSL/', '/10YearVisualSSL/leaderboard.html'):
+                    self.assertIn('Vision Model Baselines', page.text)
 
     def test_legacy_urls_serve_the_exact_published_snapshot(self):
         manifest = json.loads(Path(__file__).with_name('public_snapshot.json').read_text())
